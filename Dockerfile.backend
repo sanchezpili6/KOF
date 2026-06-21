@@ -1,0 +1,24 @@
+FROM python:3.12-slim
+
+# Calibre for ebook-convert
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    calibre \
+    && rm -rf /var/lib/apt/lists/*
+
+# k2pdfopt is optional — install manually if you want layout optimization:
+#   1. Download from https://willus.com/k2pdfopt/
+#   2. Copy the binary into the container or mount it at /usr/local/bin/k2pdfopt
+
+RUN pip install uv
+
+WORKDIR /app/backend
+
+COPY backend/requirements.txt .
+RUN uv pip install --system -r requirements.txt
+
+COPY backend/ .
+
+RUN mkdir -p downloads
+
+EXPOSE 8000
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

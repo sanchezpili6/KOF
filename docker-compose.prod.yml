@@ -1,0 +1,23 @@
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend.prod
+    ports:
+      - "127.0.0.1:3000:80"  # only exposed to localhost; host nginx proxies here
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    expose:
+      - "8000"
+    volumes:
+      - kof_downloads:/app/backend/downloads
+    restart: unless-stopped
+
+volumes:
+  kof_downloads:

@@ -1,0 +1,13 @@
+FROM node:23-alpine
+
+RUN npm install -g pnpm
+
+WORKDIR /app
+
+COPY package.json pnpm-workspace.yaml ./
+RUN pnpm install
+
+COPY . .
+
+EXPOSE 5173
+CMD ["pnpm", "dev", "--host", "0.0.0.0"]
