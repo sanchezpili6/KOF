@@ -1,0 +1,50 @@
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+import models
+from auth.jwt import SESSION_TOKEN_TTL_SECONDS, create_session_token
+from auth.schemas import RegisterRequest, UserResponse
+from auth.security import hash_password, hash_security_answer
+from config import IS_PRODUCTION
+from db import get_db
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+SESSION_COOKIE_NAME = "kof_session"
+
+
+def set_session_cookie(response: Response, user_id: str) -> None:
+    token = create_session_token(user_id)
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=IS_PRODUCTION,
+        max_age=SESSION_TOKEN_TTL_SECONDS,
+        path="/",
+    )
+
+
+@router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+async def register(
+    payload: RegisterRequest, response: Response, db: AsyncSession = Depends(get_db)
+) -> models.User:
+    existing = await db.execute(select(models.User).where(models.User.email == payload.email))
+    if existing.scalar_one_or_none() is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "El correo ya está registrado.")
+
+    user = models.User(
+        email=payload.email,
+        name=payload.name,
+        password_hash=hash_password(payload.password),
+        security_question=payload.security_question,
+        security_answer_hash=hash_security_answer(payload.security_answer),
+    )
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+
+    set_session_cookie(response, user.id)
+    return user

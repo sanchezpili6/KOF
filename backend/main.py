@@ -5,7 +5,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from routers import convertir, diarios, documentos, indicadores, notas
+from routers import auth, convertir, diarios, documentos, indicadores, notas
 from cron import schedule_jobs
 
 logging.basicConfig(level=logging.INFO)
@@ -40,6 +40,7 @@ app.include_router(notas.router, prefix="/api")
 app.include_router(indicadores.router, prefix="/api")
 app.include_router(documentos.router, prefix="/api")
 app.include_router(convertir.router, prefix="/api")
+app.include_router(auth.router, prefix="/api")
 
 
 @app.get("/health")
