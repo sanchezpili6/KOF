@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import models
-from auth.jwt import SESSION_TOKEN_TTL_SECONDS, create_session_token
+from auth.jwt import SESSION_TOKEN_TTL_SECONDS, create_session_token, SESSION_TOKEN_TYPE, decode_token
 from auth.schemas import LoginRequest, RegisterRequest, UserResponse
 from auth.security import hash_password, hash_security_answer, verify_password
 from config import IS_PRODUCTION
@@ -67,3 +67,31 @@ async def login(
 
     set_session_cookie(response, user.id)
     return user
+
+
+async def get_current_user(
+    kof_session: str | None = Cookie(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> models.User:
+    if kof_session is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "No autenticado.")
+    try:
+        user_id = decode_token(kof_session, SESSION_TOKEN_TYPE)
+    except Exception:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sesión inválida.")
+
+    result = await db.execute(select(models.User).where(models.User.id == user_id))
+    user = result.scalar_one_or_none()
+    if user is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sesión inválida.")
+    return user
+
+
+@router.get("/me", response_model=UserResponse)
+async def me(current_user: models.User = Depends(get_current_user)) -> models.User:
+    return current_user
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(response: Response) -> None:
+    response.delete_cookie(SESSION_COOKIE_NAME, path="/")
