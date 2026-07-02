@@ -4,8 +4,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import models
 from auth.jwt import SESSION_TOKEN_TTL_SECONDS, create_session_token
-from auth.schemas import RegisterRequest, UserResponse
-from auth.security import hash_password, hash_security_answer
+from auth.schemas import LoginRequest, RegisterRequest, UserResponse
+from auth.security import hash_password, hash_security_answer, verify_password
 from config import IS_PRODUCTION
 from db import get_db
 
@@ -45,6 +45,25 @@ async def register(
     db.add(user)
     await db.commit()
     await db.refresh(user)
+
+    set_session_cookie(response, user.id)
+    return user
+
+
+@router.post("/login", response_model=UserResponse)
+async def login(
+    payload: LoginRequest, response: Response, db: AsyncSession = Depends(get_db)
+) -> models.User:
+    result = await db.execute(select(models.User).where(models.User.email == payload.email))
+    user = result.scalar_one_or_none()
+
+    if user is not None and user.password_hash is None:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Esta cuenta usa Google para iniciar sesión. Usa el botón de Google.",
+        )
+    if user is None or not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Correo o contraseña incorrectos.")
 
     set_session_cookie(response, user.id)
     return user
