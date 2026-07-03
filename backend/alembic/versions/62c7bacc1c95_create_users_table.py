@@ -28,7 +28,7 @@ def upgrade() -> None:
     sa.Column('security_question', sa.String(), nullable=True),
     sa.Column('security_answer_hash', sa.String(), nullable=True),
     sa.Column('google_id', sa.String(), nullable=True),
-    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('(CURRENT_TIMESTAMP)'), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('CURRENT_TIMESTAMP'), nullable=True),
     sa.PrimaryKeyConstraint('id'),
     sa.UniqueConstraint('google_id')
     )

@@ -60,3 +60,16 @@ async def test_reset_with_invalid_token_is_rejected(client):
         json={"reset_token": "not-a-real-token", "new_password": "newpassword123"},
     )
     assert response.status_code == 400
+
+
+async def test_reset_rejects_a_session_token(client):
+    register_response = await _register(client)
+    assert register_response.status_code == 201
+    session_cookie = client.cookies.get("kof_session")
+    assert session_cookie is not None
+
+    response = await client.post(
+        "/api/auth/forgot-password/reset",
+        json={"reset_token": session_cookie, "new_password": "newpassword123"},
+    )
+    assert response.status_code == 400
