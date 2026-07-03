@@ -6,7 +6,13 @@ import { SECURITY_QUESTIONS } from "../lib/securityQuestions";
 import * as authApi from "../lib/authApi";
 import type { AuthUser } from "../lib/authApi";
 
-type Mode = "login" | "register-step1" | "register-step2";
+type Mode =
+  | "login"
+  | "register-step1"
+  | "register-step2"
+  | "forgot-step1"
+  | "forgot-step2"
+  | "forgot-step3";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -19,6 +25,10 @@ export default function Login() {
   const [securityAnswer, setSecurityAnswer] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [forgotSecurityQuestion, setForgotSecurityQuestion] = useState("");
+  const [resetToken, setResetToken] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
 
   useEffect(() => {
     const userType = localStorage.getItem("userType");
@@ -82,6 +92,65 @@ export default function Login() {
     }
   };
 
+  const handleForgotStep1Submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      const { security_question } = await authApi.forgotPasswordLookup({ email });
+      setForgotSecurityQuestion(security_question);
+      setMode("forgot-step2");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo iniciar la recuperación.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotStep2Submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      const { reset_token } = await authApi.forgotPasswordVerify({
+        email,
+        security_answer: securityAnswer,
+      });
+      setResetToken(reset_token);
+      setMode("forgot-step3");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Respuesta incorrecta.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotStep3Submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (newPassword.length < 8) {
+      setError("La contraseña debe tener al menos 8 caracteres.");
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setError("Las contraseñas no coinciden.");
+      return;
+    }
+    setLoading(true);
+    try {
+      await authApi.forgotPasswordReset({ reset_token: resetToken, new_password: newPassword });
+      setPassword("");
+      setSecurityAnswer("");
+      setNewPassword("");
+      setConfirmNewPassword("");
+      setMode("login");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo restablecer la contraseña.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleGoogleCredential = async (idToken: string) => {
     setError(null);
     setLoading(true);
@@ -101,6 +170,7 @@ export default function Login() {
   };
 
   const isRegisterFlow = mode === "register-step1" || mode === "register-step2";
+  const isForgotFlow = mode === "forgot-step1" || mode === "forgot-step2" || mode === "forgot-step3";
 
   return (
     <div className="min-h-screen relative flex items-center justify-center p-6">
@@ -147,6 +217,9 @@ export default function Login() {
             {mode === "login" && "Inicia sesión"}
             {mode === "register-step1" && "Crea tu cuenta · Paso 1 de 2"}
             {mode === "register-step2" && "Crea tu cuenta · Paso 2 de 2"}
+            {mode === "forgot-step1" && "Recuperar contraseña"}
+            {mode === "forgot-step2" && "Recuperar contraseña"}
+            {mode === "forgot-step3" && "Recuperar contraseña"}
           </p>
         </div>
 
@@ -178,6 +251,14 @@ export default function Login() {
               onChange={setPassword}
             />
             <SubmitButton loading={loading} icon={<LogIn size={22} />} label="Iniciar sesión" />
+            <button
+              type="button"
+              onClick={() => setMode("forgot-step1")}
+              className="w-full text-center transition-colors"
+              style={{ color: "var(--hunter-green)" }}
+            >
+              ¿Olvidaste tu contraseña?
+            </button>
           </form>
         )}
 
@@ -261,6 +342,79 @@ export default function Login() {
           </form>
         )}
 
+        {mode === "forgot-step1" && (
+          <form onSubmit={handleForgotStep1Submit} className="space-y-5">
+            <TextField
+              id="email"
+              label="Correo electrónico"
+              icon={<Mail size={18} />}
+              type="email"
+              value={email}
+              onChange={setEmail}
+            />
+            <SubmitButton loading={loading} icon={<LogIn size={22} />} label="Continuar" />
+            <button
+              type="button"
+              onClick={() => setMode("login")}
+              className="w-full text-center transition-colors"
+              style={{ color: "var(--hunter-green)" }}
+            >
+              ← Volver a inicio de sesión
+            </button>
+          </form>
+        )}
+
+        {mode === "forgot-step2" && (
+          <form onSubmit={handleForgotStep2Submit} className="space-y-5">
+            <div
+              className="px-4 py-3 rounded-xl text-center"
+              style={{ background: "rgba(144, 169, 85, 0.15)", color: "var(--evergreen)", fontWeight: "500" }}
+            >
+              {forgotSecurityQuestion}
+            </div>
+            <TextField
+              id="securityAnswer"
+              label="Respuesta"
+              icon={<Shield size={18} />}
+              type="text"
+              value={securityAnswer}
+              onChange={setSecurityAnswer}
+            />
+            <SubmitButton loading={loading} icon={<Shield size={22} />} label="Verificar" />
+            <button
+              type="button"
+              onClick={() => setMode("login")}
+              className="w-full text-center transition-colors"
+              style={{ color: "var(--hunter-green)" }}
+            >
+              ← Volver a inicio de sesión
+            </button>
+          </form>
+        )}
+
+        {mode === "forgot-step3" && (
+          <form onSubmit={handleForgotStep3Submit} className="space-y-5">
+            <TextField
+              id="newPassword"
+              label="Nueva contraseña"
+              icon={<Lock size={18} />}
+              type="password"
+              value={newPassword}
+              onChange={setNewPassword}
+            />
+            <TextField
+              id="confirmNewPassword"
+              label="Confirmar contraseña"
+              icon={<Lock size={18} />}
+              type="password"
+              value={confirmNewPassword}
+              onChange={setConfirmNewPassword}
+            />
+            <SubmitButton loading={loading} icon={<UserPlus size={22} />} label="Guardar y continuar" />
+          </form>
+        )}
+
+        {!isForgotFlow && (
         <div className="text-center mt-6">
           <button
             onClick={() => setMode(mode === "login" ? "register-step1" : "login")}
@@ -280,8 +434,9 @@ export default function Login() {
             )}
           </button>
         </div>
+        )}
 
-        {mode !== "register-step2" && (
+        {mode !== "register-step2" && !isForgotFlow && (
           <>
             <div className="flex items-center gap-4 my-6">
               <div className="flex-1 h-px" style={{ backgroundColor: "rgba(144, 169, 85, 0.3)" }} />

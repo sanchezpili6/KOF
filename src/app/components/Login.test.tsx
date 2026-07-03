@@ -118,4 +118,70 @@ describe("Login", () => {
 
     expect(screen.getByTestId("google-button")).toBeInTheDocument();
   });
+
+  it("walks through the 3-step password recovery flow", async () => {
+    vi.mocked(authApi.forgotPasswordLookup).mockResolvedValue({
+      security_question: "¿Quién es la persona que peor te cae?",
+    });
+    vi.mocked(authApi.forgotPasswordVerify).mockResolvedValue({ reset_token: "reset-token-123" });
+    vi.mocked(authApi.forgotPasswordReset).mockResolvedValue(undefined);
+
+    render(<Login />);
+
+    await userEvent.click(screen.getByText(/olvidaste tu contraseña/i));
+
+    await userEvent.type(screen.getByLabelText(/correo electrónico/i), "ana@example.com");
+    await userEvent.click(screen.getByRole("button", { name: /continuar/i }));
+
+    await waitFor(() => {
+      expect(authApi.forgotPasswordLookup).toHaveBeenCalledWith({ email: "ana@example.com" });
+    });
+    expect(await screen.findByText(/quién es la persona que peor te cae/i)).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText(/respuesta/i), "Nadie");
+    await userEvent.click(screen.getByRole("button", { name: /verificar/i }));
+
+    await waitFor(() => {
+      expect(authApi.forgotPasswordVerify).toHaveBeenCalledWith({
+        email: "ana@example.com",
+        security_answer: "Nadie",
+      });
+    });
+
+    expect(await screen.findByLabelText(/nueva contraseña/i)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/nueva contraseña/i), "newpassword123");
+    await userEvent.type(screen.getByLabelText(/confirmar contraseña/i), "newpassword123");
+    await userEvent.click(screen.getByRole("button", { name: /guardar/i }));
+
+    await waitFor(() => {
+      expect(authApi.forgotPasswordReset).toHaveBeenCalledWith({
+        reset_token: "reset-token-123",
+        new_password: "newpassword123",
+      });
+    });
+    expect(screen.getByLabelText(/^correo electrónico$/i)).toBeInTheDocument();
+  });
+
+  it("blocks step 3 when the new passwords do not match", async () => {
+    vi.mocked(authApi.forgotPasswordLookup).mockResolvedValue({
+      security_question: "¿Quién es la persona que peor te cae?",
+    });
+    vi.mocked(authApi.forgotPasswordVerify).mockResolvedValue({ reset_token: "reset-token-123" });
+
+    render(<Login />);
+
+    await userEvent.click(screen.getByText(/olvidaste tu contraseña/i));
+    await userEvent.type(screen.getByLabelText(/correo electrónico/i), "ana@example.com");
+    await userEvent.click(screen.getByRole("button", { name: /continuar/i }));
+
+    await userEvent.type(await screen.findByLabelText(/respuesta/i), "Nadie");
+    await userEvent.click(screen.getByRole("button", { name: /verificar/i }));
+
+    await userEvent.type(await screen.findByLabelText(/nueva contraseña/i), "newpassword123");
+    await userEvent.type(screen.getByLabelText(/confirmar contraseña/i), "different12");
+    await userEvent.click(screen.getByRole("button", { name: /guardar/i }));
+
+    expect(screen.getByText(/las contraseñas no coinciden/i)).toBeInTheDocument();
+    expect(authApi.forgotPasswordReset).not.toHaveBeenCalled();
+  });
 });
