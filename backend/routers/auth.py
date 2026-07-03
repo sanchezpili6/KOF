@@ -5,9 +5,26 @@ from starlette.concurrency import run_in_threadpool
 
 import models
 from auth.google import verify_google_id_token
-from auth.jwt import SESSION_TOKEN_TTL_SECONDS, create_session_token, SESSION_TOKEN_TYPE, decode_token
-from auth.schemas import GoogleAuthRequest, LoginRequest, RegisterRequest, UserResponse
-from auth.security import hash_password, hash_security_answer, verify_password
+from auth.jwt import (
+    SESSION_TOKEN_TTL_SECONDS,
+    SESSION_TOKEN_TYPE,
+    RESET_TOKEN_TYPE,
+    create_session_token,
+    create_reset_token,
+    decode_token,
+)
+from auth.schemas import (
+    GoogleAuthRequest,
+    LoginRequest,
+    RegisterRequest,
+    UserResponse,
+    ForgotPasswordLookupRequest,
+    ForgotPasswordLookupResponse,
+    ForgotPasswordVerifyRequest,
+    ForgotPasswordVerifyResponse,
+    ForgotPasswordResetRequest,
+)
+from auth.security import hash_password, hash_security_answer, verify_password, verify_security_answer
 from config import IS_PRODUCTION
 from db import get_db
 
@@ -128,3 +145,49 @@ async def google_auth(
 
     set_session_cookie(response, user.id)
     return user
+
+
+@router.post("/forgot-password/lookup", response_model=ForgotPasswordLookupResponse)
+async def forgot_password_lookup(
+    payload: ForgotPasswordLookupRequest, db: AsyncSession = Depends(get_db)
+) -> ForgotPasswordLookupResponse:
+    result = await db.execute(select(models.User).where(models.User.email == payload.email))
+    user = result.scalar_one_or_none()
+    if user is None or user.security_question is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No se pudo iniciar la recuperación.")
+    return ForgotPasswordLookupResponse(security_question=user.security_question)
+
+
+@router.post("/forgot-password/verify", response_model=ForgotPasswordVerifyResponse)
+async def forgot_password_verify(
+    payload: ForgotPasswordVerifyRequest, db: AsyncSession = Depends(get_db)
+) -> ForgotPasswordVerifyResponse:
+    result = await db.execute(select(models.User).where(models.User.email == payload.email))
+    user = result.scalar_one_or_none()
+    if (
+        user is None
+        or user.security_answer_hash is None
+        or not verify_security_answer(payload.security_answer, user.security_answer_hash)
+    ):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Respuesta incorrecta.")
+
+    reset_token = create_reset_token(user.id)
+    return ForgotPasswordVerifyResponse(reset_token=reset_token)
+
+
+@router.post("/forgot-password/reset", status_code=status.HTTP_204_NO_CONTENT)
+async def forgot_password_reset(
+    payload: ForgotPasswordResetRequest, db: AsyncSession = Depends(get_db)
+) -> None:
+    try:
+        user_id = decode_token(payload.reset_token, RESET_TOKEN_TYPE)
+    except Exception:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Token de recuperación inválido o expirado.")
+
+    result = await db.execute(select(models.User).where(models.User.id == user_id))
+    user = result.scalar_one_or_none()
+    if user is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Token de recuperación inválido o expirado.")
+
+    user.password_hash = hash_password(payload.new_password)
+    await db.commit()
