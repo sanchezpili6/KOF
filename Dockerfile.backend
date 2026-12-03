@@ -1,20 +1,22 @@
 FROM python:3.12-slim
 
-# Calibre for ebook-convert
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    calibre \
-    && rm -rf /var/lib/apt/lists/*
-
-# k2pdfopt is optional — install manually if you want layout optimization:
-#   1. Download from https://willus.com/k2pdfopt/
-#   2. Copy the binary into the container or mount it at /usr/local/bin/k2pdfopt
-
-RUN pip install uv
+# La conversión PDF → EPUB usa PyMuPDF (backend/pdf2epub.py), ya no hace falta Calibre.
+# Para tener Calibre como plan B (si PyMuPDF falla), construye con:
+#   docker build -f Dockerfile.backend --build-arg WITH_CALIBRE=true .
+# (la imagen sube de ~0.4 GB a ~2.2 GB).
+ARG WITH_CALIBRE=false
+RUN if [ "$WITH_CALIBRE" = "true" ]; then \
+      apt-get update && apt-get install -y --no-install-recommends calibre \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
 
 WORKDIR /app/backend
 
 COPY backend/requirements.txt .
-RUN uv pip install --system -r requirements.txt
+# uv solo para instalar; se desinstala en la misma capa (ahorra ~45 MB)
+RUN pip install --no-cache-dir uv \
+    && uv pip install --system --no-cache -r requirements.txt \
+    && pip uninstall -y uv
 
 COPY backend/ .
 

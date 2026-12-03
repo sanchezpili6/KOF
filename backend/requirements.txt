@@ -4,3 +4,5 @@ httpx==0.28.1
 apscheduler==3.10.4
 python-dotenv==1.0.1
 python-multipart==0.0.20
+pymupdf==1.28.2  # AGPL-3.0: ver backend/pdf2epub.py
+ebooklib==0.21
