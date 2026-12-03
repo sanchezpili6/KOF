@@ -9,3 +9,6 @@ __pycache__/
 # Claude Code (local)
 .claude/worktrees/
 .claude/settings.local.json
+
+# Build
+dist/
