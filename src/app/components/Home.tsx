@@ -214,7 +214,7 @@ export default function Home() {
             Arrastra tus PDFs aquí o haz clic para seleccionar
           </p>
           <p className="text-sm" style={{ color: "var(--palm-leaf)" }}>
-            Convertido con Calibre
+            Convertido con PyMuPDF
           </p>
           <input
             ref={inputRef}

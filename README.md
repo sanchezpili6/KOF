@@ -122,3 +122,7 @@ uv run uvicorn main:app --reload --port 8000
 ```
 
 Para k2pdfopt en local, descarga el binario para **macOS** desde https://willus.com/k2pdfopt/ y agrégalo al PATH.
+
+## Licencia
+
+KOF es software libre bajo la [GNU AGPL-3.0](LICENSE). Si ofreces una versión modificada a otras personas por la red, debes ofrecerles también su código fuente. La app enlaza al repositorio desde todas las pantallas («Código fuente · AGPL-3.0»).
