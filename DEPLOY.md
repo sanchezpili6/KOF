@@ -17,7 +17,7 @@ push a main
 
 | Qué | Dónde |
 |---|---|
-| Clon del repo (público, solo lectura) + compose | `/opt/kof` (proyecto compose `kof`, volumen `kof_downloads`) |
+| Clon del repo (público, solo lectura) + compose | `/opt/kof` (proyecto compose `kof`, volumen `kof_kof_downloads`) |
 | Script de despliegue (root, 755) | `/usr/local/bin/deploy-kof` — copia de [`deploy/deploy-kof`](deploy/deploy-kof) |
 | Permiso sudo solo para ese script (root, 440) | `/etc/sudoers.d/deploy-kof` — copia de [`deploy/sudoers-deploy-kof`](deploy/sudoers-deploy-kof) |
 | Llave de CI | `/home/deploy/.ssh/authorized_keys`, línea con `command="sudo -n /usr/local/bin/deploy-kof",restrict` |

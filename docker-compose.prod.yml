@@ -1,8 +1,8 @@
 # Producción (droplet, /opt/kof). Las imágenes se compilan en GitHub Actions
 # y se publican en GHCR; aquí solo se descargan. Ver DEPLOY.md.
 #
-# El proyecto se llama "kof" a propósito: así el volumen sigue siendo
-# kof_downloads y no se pierden los archivos ya convertidos.
+# El proyecto se llama "kof" a propósito: así el volumen real sigue siendo
+# kof_kof_downloads (proyecto + nombre) y no se pierden los archivos convertidos.
 name: kof
 
 services:
