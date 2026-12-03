@@ -1,8 +1,13 @@
+# Producción (droplet, /opt/kof). Las imágenes se compilan en GitHub Actions
+# y se publican en GHCR; aquí solo se descargan. Ver DEPLOY.md.
+#
+# El proyecto se llama "kof" a propósito: así el volumen sigue siendo
+# kof_downloads y no se pierden los archivos ya convertidos.
+name: kof
+
 services:
   frontend:
-    build:
-      context: .
-      dockerfile: Dockerfile.frontend.prod
+    image: ghcr.io/sanchezpili6/kof-frontend:latest
     ports:
       - "127.0.0.1:3000:80"  # only exposed to localhost; host nginx proxies here
     depends_on:
@@ -10,9 +15,7 @@ services:
     restart: unless-stopped
 
   backend:
-    build:
-      context: .
-      dockerfile: Dockerfile.backend
+    image: ghcr.io/sanchezpili6/kof-backend:latest
     expose:
       - "8000"
     volumes:

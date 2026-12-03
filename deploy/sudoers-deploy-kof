@@ -1,0 +1,3 @@
+# /etc/sudoers.d/deploy-kof — dueño root, modo 440. Validar con: visudo -cf <archivo>
+# El usuario deploy solo puede correr el script de despliegue, sin argumentos.
+deploy ALL=(root) NOPASSWD: /usr/local/bin/deploy-kof ""

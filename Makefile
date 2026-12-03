@@ -1,4 +1,4 @@
-.PHONY: dev down build logs frontend backend prod prod-down prod-build prod-logs
+.PHONY: dev down build logs frontend backend prod prod-down prod-pull prod-logs
 
 # ── Local development ──────────────────────────────────────────────────────────
 dev:
@@ -26,8 +26,8 @@ prod:
 prod-down:
 	docker compose -f docker-compose.prod.yml down
 
-prod-build:
-	docker compose -f docker-compose.prod.yml build
+prod-pull:
+	docker compose -f docker-compose.prod.yml pull
 
 prod-logs:
 	docker compose -f docker-compose.prod.yml logs -f

@@ -1,0 +1,27 @@
+#!/bin/sh
+# /usr/local/bin/deploy-kof — dueño root, modo 755.
+# Lo ejecuta el usuario "deploy" vía sudo (ver deploy/sudoers-deploy-kof) desde
+# GitHub Actions. No recibe argumentos: siempre hace lo mismo.
+set -eu
+
+APP_DIR=/opt/kof
+COMPOSE="docker compose -f docker-compose.prod.yml"
+
+# Un despliegue a la vez.
+exec 9>/var/lock/deploy-kof.lock
+flock -w 600 9
+
+cd "$APP_DIR"
+
+# /opt/kof es un clon del repo público: trae docker-compose.prod.yml actualizado.
+if [ -d .git ]; then
+  git pull --ff-only --quiet
+fi
+
+$COMPOSE pull --quiet
+$COMPOSE up -d --remove-orphans
+
+# Borra las imágenes que quedaron sin tag tras el pull (las versiones viejas).
+docker image prune -f >/dev/null
+
+$COMPOSE ps
