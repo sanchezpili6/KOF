@@ -80,7 +80,13 @@ Los 4 botones de la pantalla DOF se alimentan de la API pública del SIDOF
 
 ## Conversor PDF → ePub
 
-El área de drag-and-drop en la pantalla principal convierte cualquier PDF a ePub usando **ebook-convert** de Calibre (incluido en el contenedor). El ePub se descarga automáticamente al terminar.
+El área de drag-and-drop en la pantalla principal convierte cualquier PDF a ePub con un convertidor propio (`backend/pdf2epub.py`) basado en **PyMuPDF** + **ebooklib**: ordena columnas, quita encabezados y pies repetidos, conserva negritas, tablas con rayado e imágenes (incluidas las fórmulas del DOF), y arma capítulos con los marcadores del PDF. El ePub se descarga automáticamente al terminar.
+
+- `EPUB_CONVERTER=calibre` vuelve a usar `ebook-convert` (requiere construir la imagen con `--build-arg WITH_CALIBRE=true`).
+- Si la imagen trae Calibre, se usa como plan B cuando PyMuPDF falla.
+- Probar a mano: `cd backend && python -m pdf2epub entrada.pdf salida.epub --title "Título"`.
+
+PyMuPDF se distribuye bajo AGPL-3.0 (o licencia comercial de Artifex).
 
 ---
 
