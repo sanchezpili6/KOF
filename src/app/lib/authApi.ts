@@ -1,8 +1,19 @@
 const BASE_URL = "/api/auth";
 
-async function request<T>(path: string, body?: unknown): Promise<T> {
+type Method = "GET" | "POST" | "PATCH";
+
+function errorMessage(detail: unknown): string {
+  if (typeof detail === "string") return detail;
+  // Errores de validación de FastAPI: [{ msg: "Value error, ..." }, ...]
+  if (Array.isArray(detail) && typeof detail[0]?.msg === "string") {
+    return detail[0].msg.replace(/^Value error, /, "");
+  }
+  return "Ocurrió un error inesperado.";
+}
+
+async function request<T>(path: string, body?: unknown, method: Method = "POST"): Promise<T> {
   const response = await fetch(`${BASE_URL}${path}`, {
-    method: "POST",
+    method,
     headers: { "Content-Type": "application/json" },
     credentials: "include",
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -10,7 +21,7 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
 
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new Error(data.detail ?? "Ocurrió un error inesperado.");
+    throw new Error(errorMessage(data.detail));
   }
 
   if (response.status === 204) {
@@ -24,6 +35,21 @@ export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  drive_folder_url: string | null;
+  drive_tutorial_dismissed: boolean;
+}
+
+export interface PreferencesInput {
+  drive_folder_url?: string | null;
+  drive_tutorial_dismissed?: boolean;
+}
+
+export function me(): Promise<AuthUser> {
+  return request<AuthUser>("/me", undefined, "GET");
+}
+
+export function updatePreferences(input: PreferencesInput): Promise<AuthUser> {
+  return request<AuthUser>("/me/preferences", input, "PATCH");
 }
 
 export function register(input: {
