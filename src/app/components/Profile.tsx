@@ -1,38 +1,40 @@
 import { useNavigate } from "react-router";
-import { ArrowLeft, User, Mail, FolderOpen, Link as LinkIcon, Play, Pause, Power, LogOut, Save } from "lucide-react";
+import { ArrowLeft, User, Mail, FolderOpen, LogOut, Save } from "lucide-react";
 import { useState, useEffect } from "react";
 import { logout } from "../lib/authApi";
+import { useDrivePreferences } from "../lib/useDrivePreferences";
 
 export default function Profile() {
   const navigate = useNavigate();
   const [userType, setUserType] = useState<string | null>(null);
   const [userName, setUserName] = useState("");
   const [userEmail, setUserEmail] = useState("");
+  const { folderUrl, saveFolderUrl } = useDrivePreferences();
   const [driveLink, setDriveLink] = useState("");
-  const [cronStatus, setCronStatus] = useState<"active" | "paused" | "inactive">("inactive");
+  const [saveMessage, setSaveMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     const type = localStorage.getItem("userType");
     const name = localStorage.getItem("userName") || "Invitado";
     const email = localStorage.getItem("userEmail") || "";
-    const savedDriveLink = localStorage.getItem("driveLink") || "";
-    const savedCronStatus = (localStorage.getItem("cronStatus") as "active" | "paused" | "inactive") || "inactive";
 
     setUserType(type);
     setUserName(name);
     setUserEmail(email);
-    setDriveLink(savedDriveLink);
-    setCronStatus(savedCronStatus);
   }, []);
 
-  const handleSaveDriveLink = () => {
-    localStorage.setItem("driveLink", driveLink);
-    alert("Link de Drive guardado correctamente");
-  };
+  useEffect(() => {
+    setDriveLink(folderUrl ?? "");
+  }, [folderUrl]);
 
-  const handleCronStatusChange = (newStatus: "active" | "paused" | "inactive") => {
-    setCronStatus(newStatus);
-    localStorage.setItem("cronStatus", newStatus);
+  const handleSaveDriveLink = async () => {
+    setSaveMessage(null);
+    try {
+      await saveFolderUrl(driveLink);
+      setSaveMessage({ ok: true, text: "Carpeta guardada." });
+    } catch (e) {
+      setSaveMessage({ ok: false, text: e instanceof Error ? e.message : "No se pudo guardar." });
+    }
   };
 
   const handleLogout = async () => {
@@ -122,7 +124,7 @@ export default function Profile() {
                 }}
               >
                 <p className="mb-4" style={{ color: "var(--hunter-green)" }}>
-                  Crea una cuenta para acceder a funcionalidades adicionales como guardar tu carpeta de Drive y configurar entregas automáticas del DOF.
+                  Crea una cuenta para guardar tu carpeta de Drive.
                 </p>
                 <button
                   onClick={() => navigate("/login")}
@@ -140,7 +142,7 @@ export default function Profile() {
           </div>
         </div>
 
-        {/* Drive Link and Cron Settings - Only for registered users */}
+        {/* Drive Link - Only for registered users */}
         {!isGuest && (
           <>
             {/* Drive Link */}
@@ -167,7 +169,7 @@ export default function Profile() {
               </div>
 
               <p className="mb-4" style={{ color: "var(--hunter-green)" }}>
-                Guarda el link de la carpeta de Google Drive donde se subirán tus archivos
+                Guarda el link de tu carpeta de Google Drive para tenerla a la mano cuando descargues el DOF
               </p>
 
               <div className="space-y-4">
@@ -201,108 +203,15 @@ export default function Profile() {
                     Guardar
                   </button>
                 </div>
-              </div>
-            </div>
-
-            {/* Cron Job Settings */}
-            <div
-              className="rounded-2xl p-8 backdrop-blur-lg shadow-2xl mb-6"
-              style={{
-                background: "rgba(255, 255, 255, 0.5)",
-                border: "1px solid rgba(255, 255, 255, 0.3)"
-              }}
-            >
-              <div className="flex items-center gap-3 mb-5">
-                <div
-                  className="p-3 rounded-xl backdrop-blur-sm"
-                  style={{
-                    background: "rgba(79, 119, 45, 0.15)",
-                    border: "1px solid rgba(79, 119, 45, 0.3)"
-                  }}
-                >
-                  <LinkIcon size={24} style={{ color: "var(--fern)" }} />
-                </div>
-                <h3 className="text-2xl" style={{ color: "var(--evergreen)", fontWeight: "600" }}>
-                  Entrega automática del DOF
-                </h3>
-              </div>
-
-              <p className="mb-6" style={{ color: "var(--hunter-green)" }}>
-                Recibe el Diario Oficial de la Federación cada mañana automáticamente
-              </p>
-
-              <div className="flex gap-4">
-                <button
-                  onClick={() => handleCronStatusChange("active")}
-                  className={`flex-1 p-4 rounded-xl transition-all hover:scale-105 backdrop-blur-lg shadow-lg flex flex-col items-center gap-2 ${
-                    cronStatus === "active" ? "ring-2" : ""
-                  }`}
-                  style={{
-                    background: cronStatus === "active"
-                      ? "rgba(79, 119, 45, 0.85)"
-                      : "rgba(144, 169, 85, 0.5)",
-                    border: "1px solid rgba(255, 255, 255, 0.3)",
-                    color: "white",
-                    ringColor: cronStatus === "active" ? "var(--fern)" : "transparent"
-                  }}
-                >
-                  <Play size={28} />
-                  <span>Activo</span>
-                </button>
-
-                <button
-                  onClick={() => handleCronStatusChange("paused")}
-                  className={`flex-1 p-4 rounded-xl transition-all hover:scale-105 backdrop-blur-lg shadow-lg flex flex-col items-center gap-2 ${
-                    cronStatus === "paused" ? "ring-2" : ""
-                  }`}
-                  style={{
-                    background: cronStatus === "paused"
-                      ? "rgba(144, 169, 85, 0.85)"
-                      : "rgba(144, 169, 85, 0.5)",
-                    border: "1px solid rgba(255, 255, 255, 0.3)",
-                    color: "white",
-                    ringColor: cronStatus === "paused" ? "var(--palm-leaf)" : "transparent"
-                  }}
-                >
-                  <Pause size={28} />
-                  <span>Pausado</span>
-                </button>
-
-                <button
-                  onClick={() => handleCronStatusChange("inactive")}
-                  className={`flex-1 p-4 rounded-xl transition-all hover:scale-105 backdrop-blur-lg shadow-lg flex flex-col items-center gap-2 ${
-                    cronStatus === "inactive" ? "ring-2" : ""
-                  }`}
-                  style={{
-                    background: cronStatus === "inactive"
-                      ? "rgba(49, 87, 44, 0.85)"
-                      : "rgba(144, 169, 85, 0.5)",
-                    border: "1px solid rgba(255, 255, 255, 0.3)",
-                    color: "white",
-                    ringColor: cronStatus === "inactive" ? "var(--hunter-green)" : "transparent"
-                  }}
-                >
-                  <Power size={28} />
-                  <span>Apagado</span>
-                </button>
-              </div>
-
-              {cronStatus !== "inactive" && (
-                <div
-                  className="mt-4 p-4 rounded-xl backdrop-blur-sm"
-                  style={{
-                    background: "rgba(255, 255, 255, 0.6)",
-                    border: "1px solid rgba(144, 169, 85, 0.3)"
-                  }}
-                >
-                  <p className="text-sm" style={{ color: "var(--hunter-green)" }}>
-                    {cronStatus === "active"
-                      ? "✓ Recibirás el DOF cada mañana a las 8:00 AM"
-                      : "⏸ Las entregas están pausadas. Actívalo cuando quieras reanudar."}
+                {saveMessage && (
+                  <p role="status" className={`text-sm ${saveMessage.ok ? "" : "text-red-600"}`}
+                    style={saveMessage.ok ? { color: "var(--fern)" } : undefined}>
+                    {saveMessage.text}
                   </p>
-                </div>
-              )}
+                )}
+              </div>
             </div>
+
           </>
         )}
 
