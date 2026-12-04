@@ -50,8 +50,37 @@ no necesita `docker login`.
 - **Cambiar el script o sudoers:** editar los archivos en `deploy/` y copiarlos a mano
   al droplet (no se actualizan solos, a propósito: CI no puede cambiar lo que root ejecuta).
 
-## Pendiente cuando se integre el login (`worktree-auth-system`)
+## Login: base de datos y secretos
 
-Esa rama agrega un servicio PostgreSQL y variables de entorno (`.env`). Antes de
-mergearla hay que añadir el servicio `db` (con su volumen) a `docker-compose.prod.yml`,
-crear `/opt/kof/.env` en el droplet (fuera de git) y revisar memoria: el droplet tiene 2 GB.
+El login usa PostgreSQL (servicio `db`, volumen `kof_kof_db_data`) y cookies de
+sesión firmadas con JWT. Al arrancar, el backend corre `alembic upgrade head`.
+
+**Secretos en el droplet:** `/opt/kof/.env` (root, modo 600, fuera de git; ver
+[`.env.example`](.env.example)). Compose lo lee para interpolar; si falta alguna
+variable, `deploy-kof` falla **antes** de tocar los contenedores (los viejos siguen
+corriendo).
+
+| Variable | Qué es |
+|---|---|
+| `POSTGRES_PASSWORD` | contraseña de Postgres (`openssl rand -hex 24`) |
+| `JWT_SECRET` | firma las sesiones (`openssl rand -hex 32`); cambiarlo cierra todas las sesiones |
+| `GOOGLE_CLIENT_ID` | Client ID OAuth de Google (tipo "Aplicación web") |
+
+**Variable del repo** (Settings → Secrets and variables → Actions → *Variables*):
+`GOOGLE_CLIENT_ID`, el mismo valor. No es secreto: Vite lo incrusta en el bundle
+del frontend al compilar. Sin ella, el workflow falla en el build del frontend.
+
+**Google Cloud Console:** en el Client ID, *Orígenes autorizados de JavaScript* debe
+incluir `https://kof.sanchezpili.com` (y `http://localhost:5173` para desarrollo).
+El login con Google usa Google Identity Services (token de ID), así que no hace
+falta URI de redirección.
+
+**Respaldo de la base:**
+
+```sh
+docker compose -f docker-compose.prod.yml exec -T db pg_dump -U kof kof | gzip > /root/kof-db-$(date +%F).sql.gz
+```
+
+## Tests en CI
+
+Cada PR corre `pnpm test` (vitest) y `pytest`; en `main`, si pasan, se compila y despliega.

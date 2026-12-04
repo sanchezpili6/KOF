@@ -1,0 +1,15 @@
+# Nada de secretos ni copias locales dentro de las imágenes
+.env
+.env.*
+!.env.example
+.git
+.github
+.claude
+.superpowers
+.pnpm-store
+node_modules
+dist
+docs
+backend/.venv
+backend/kof.db
+**/__pycache__
