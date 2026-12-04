@@ -1,3 +1,4 @@
+import re
 import typing
 from typing import Literal
 
@@ -78,3 +79,27 @@ class UserResponse(BaseModel):
     id: str
     name: str
     email: str
+    drive_folder_url: str | None = None
+    drive_tutorial_dismissed: bool = False
+
+
+DRIVE_FOLDER_RE = re.compile(r"^https://drive\.google\.com/drive/(u/\d+/)?folders/[A-Za-z0-9_-]+/?(\?.*)?$")
+
+
+class PreferencesUpdate(BaseModel):
+    drive_folder_url: str | None = None
+    drive_tutorial_dismissed: bool | None = None
+
+    @field_validator("drive_folder_url")
+    @classmethod
+    def drive_folder_link(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = v.strip()
+        if v == "":
+            return None
+        if not DRIVE_FOLDER_RE.match(v):
+            raise ValueError(
+                "Pega el link de una carpeta de Google Drive (https://drive.google.com/drive/folders/...)."
+            )
+        return v

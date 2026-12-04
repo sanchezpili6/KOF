@@ -17,3 +17,7 @@ backend/kof.db
 
 # Build
 dist/
+
+# Grabaciones de pantalla (fuente de los GIF)
+*.mov
+.DS_Store

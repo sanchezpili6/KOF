@@ -9,6 +9,18 @@ vi.mock("react-router", () => ({
 
 vi.mock("../lib/authApi");
 
+const FOLDER = "https://drive.google.com/drive/folders/X";
+const saveFolderUrl = vi.fn();
+vi.mock("../lib/useDrivePreferences", () => ({
+  useDrivePreferences: () => ({
+    status: "ready",
+    folderUrl: FOLDER,
+    tutorialDismissed: false,
+    saveFolderUrl,
+    dismissTutorial: vi.fn(),
+  }),
+}));
+
 import * as authApi from "../lib/authApi";
 import Profile from "./Profile";
 
@@ -39,5 +51,46 @@ describe("Profile", () => {
 
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith("/login"));
     expect(localStorage.getItem("userType")).toBeNull();
+  });
+
+  it("shows the saved folder from the server", () => {
+    render(<Profile />);
+
+    expect(screen.getByPlaceholderText(/drive\.google\.com/)).toHaveValue(FOLDER);
+  });
+
+  it("saves the folder and confirms inline", async () => {
+    const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+    saveFolderUrl.mockResolvedValue(undefined);
+    render(<Profile />);
+    const input = screen.getByPlaceholderText(/drive\.google\.com/);
+
+    await userEvent.clear(input);
+    await userEvent.type(input, "https://drive.google.com/drive/folders/NEW");
+    await userEvent.click(screen.getByRole("button", { name: /guardar/i }));
+
+    expect(saveFolderUrl).toHaveBeenCalledWith("https://drive.google.com/drive/folders/NEW");
+    expect(await screen.findByText("Carpeta guardada.")).toBeInTheDocument();
+    expect(alertSpy).not.toHaveBeenCalled();
+  });
+
+  it("shows the server validation error and keeps the text", async () => {
+    saveFolderUrl.mockRejectedValue(new Error("Pega el link de una carpeta de Google Drive (…)."));
+    render(<Profile />);
+    const input = screen.getByPlaceholderText(/drive\.google\.com/);
+
+    await userEvent.clear(input);
+    await userEvent.type(input, "https://example.com");
+    await userEvent.click(screen.getByRole("button", { name: /guardar/i }));
+
+    expect(await screen.findByText(/Pega el link de una carpeta de Google Drive/)).toBeInTheDocument();
+    expect(input).toHaveValue("https://example.com");
+  });
+
+  it("hides automatic deliveries", () => {
+    render(<Profile />);
+
+    expect(screen.queryByText("Entrega automática del DOF")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /pausar|reanudar|activar/i })).not.toBeInTheDocument();
   });
 });

@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import Column, DateTime, String
+from sqlalchemy import Boolean, Column, DateTime, String, false
 from sqlalchemy.sql import func
 
 from db import Base
@@ -21,3 +21,5 @@ class User(Base):
     security_answer_hash = Column(String, nullable=True)
     google_id = Column(String, unique=True, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+    drive_folder_url = Column(String, nullable=True)
+    drive_tutorial_dismissed = Column(Boolean, nullable=False, server_default=false(), default=False)
