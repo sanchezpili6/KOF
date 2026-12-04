@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router";
 import { ArrowLeft, FileText, FolderOpen, TrendingUp, StickyNote, X, Download, Loader2 } from "lucide-react";
 import { useState } from "react";
+import DriveFolderAccess from "./drive/DriveFolderAccess";
 
 const API = "/api";
 
@@ -19,6 +20,8 @@ function todayInput() {
 function DiariosView() {
   const [fecha, setFecha] = useState(todayInput());
   const [data, setData] = useState<any>(null);
+  const [downloaded, setDownloaded] = useState<Record<string, boolean>>({});
+  const markDownloaded = (label: string) => setDownloaded((d) => ({ ...d, [label]: true }));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -56,6 +59,7 @@ function DiariosView() {
               <a
                 href={`${API}/documentos/pdf/${cod}`}
                 target="_blank"
+                onClick={() => markDownloaded(label)}
                 className="flex items-center gap-1 px-3 py-2 rounded-xl transition-all hover:scale-105 text-sm"
                 style={{ background: "rgba(79,119,45,0.85)", color: "white" }}
               >
@@ -65,6 +69,7 @@ function DiariosView() {
               <a
                 href={`${API}/documentos/epub/${cod}`}
                 target="_blank"
+                onClick={() => markDownloaded(label)}
                 className="flex items-center gap-1 px-3 py-2 rounded-xl transition-all hover:scale-105 text-sm"
                 style={{ background: "rgba(49,87,44,0.85)", color: "white" }}
               >
@@ -74,6 +79,11 @@ function DiariosView() {
             </div>
           )}
         </div>
+        {downloaded[label] && (
+          <div className="mb-3">
+            <DriveFolderAccess />
+          </div>
+        )}
         <div className="grid grid-cols-3 gap-2">
           {secciones.map((s: any) => (
             <div
@@ -200,6 +210,7 @@ function NotasView() {
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<any>(null);
   const [noteLoading, setNoteLoading] = useState(false);
+  const [docDownloaded, setDocDownloaded] = useState(false);
 
   const buscar = async () => {
     setLoading(true);
@@ -220,6 +231,7 @@ function NotasView() {
 
   const verNota = async (codNota: number) => {
     setNoteLoading(true);
+    setDocDownloaded(false);
     try {
       const res = await fetch(`${API}/notas/nota/${codNota}`);
       const json = await res.json();
@@ -278,11 +290,13 @@ function NotasView() {
           )}
           {selected.existeDoc === "S" && (
             <a href={`${API}/documentos/doc/${selected.codNota}`} target="_blank"
+              onClick={() => setDocDownloaded(true)}
               className="inline-flex items-center gap-2 mt-3 px-4 py-2 rounded-xl text-sm transition-all hover:scale-105"
               style={{ background: "rgba(79,119,45,0.85)", color: "white" }}>
               <Download size={15} /> Descargar DOC
             </a>
           )}
+          {docDownloaded && <DriveFolderAccess />}
         </div>
       )}
 
@@ -318,6 +332,7 @@ function DocumentosView() {
   const [edicion, setEdicion] = useState("MAT");
   const [loading, setLoading] = useState<"pdf" | "epub" | null>(null);
   const [error, setError] = useState("");
+  const [downloaded, setDownloaded] = useState(false);
 
   const descargar = async (formato: "pdf" | "epub") => {
     setLoading(formato);
@@ -327,6 +342,7 @@ function DocumentosView() {
       const json = await res.json();
       if (json.messageCode !== 200 || !json.diario) throw new Error("No hay diario para esa fecha/edición");
       window.open(`${API}/documentos/${formato}/${json.diario.codDiario}`, "_blank");
+      setDownloaded(true);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -379,6 +395,7 @@ function DocumentosView() {
           </p>
         )}
         {error && <p className="text-red-500 text-sm">{error}</p>}
+        {downloaded && <DriveFolderAccess />}
       </div>
     </div>
   );
