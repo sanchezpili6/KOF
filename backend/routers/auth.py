@@ -23,6 +23,7 @@ from auth.schemas import (
     ForgotPasswordVerifyRequest,
     ForgotPasswordVerifyResponse,
     ForgotPasswordResetRequest,
+    PreferencesUpdate,
 )
 from auth.security import hash_password, hash_security_answer, verify_password, verify_security_answer
 from config import IS_PRODUCTION
@@ -108,6 +109,22 @@ async def get_current_user(
 
 @router.get("/me", response_model=UserResponse)
 async def me(current_user: models.User = Depends(get_current_user)) -> models.User:
+    return current_user
+
+
+@router.patch("/me/preferences", response_model=UserResponse)
+async def update_preferences(
+    payload: PreferencesUpdate,
+    current_user: models.User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> models.User:
+    for field in payload.model_fields_set:
+        value = getattr(payload, field)
+        if field == "drive_tutorial_dismissed" and value is None:
+            continue
+        setattr(current_user, field, value)
+    await db.commit()
+    await db.refresh(current_user)
     return current_user
 
 
