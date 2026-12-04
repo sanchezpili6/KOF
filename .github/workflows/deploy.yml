@@ -3,12 +3,13 @@ name: Deploy
 on:
   push:
     branches: [main]
+  pull_request:  # en PRs solo corren los tests
   workflow_dispatch:
 
 # Un despliegue a la vez; si llega otro push, espera (no cancela uno a medias).
 concurrency:
-  group: deploy-production
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.ref) || 'deploy-production' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -17,8 +18,34 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 23
+      - name: Frontend (vitest)
+        run: |
+          npm install -g pnpm
+          pnpm install --frozen-lockfile
+          pnpm test
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Backend (pytest)
+        working-directory: backend
+        run: |
+          pip install -r requirements.txt
+          python -m pytest -q
+
   build:
     name: Build ${{ matrix.image }}
+    needs: test
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -29,9 +56,17 @@ jobs:
         include:
           - image: kof-frontend
             dockerfile: Dockerfile.frontend.prod
+            # Variable del repo (no secreto): el Client ID de Google es público.
+            build_args: VITE_GOOGLE_CLIENT_ID=${{ vars.GOOGLE_CLIENT_ID }}
           - image: kof-backend
             dockerfile: Dockerfile.backend
     steps:
+      - name: Check GOOGLE_CLIENT_ID variable
+        if: matrix.image == 'kof-frontend' && vars.GOOGLE_CLIENT_ID == ''
+        run: |
+          echo "::error::Falta la variable del repo GOOGLE_CLIENT_ID (Settings → Secrets and variables → Actions → Variables)"
+          exit 1
+
       - uses: actions/checkout@v5
 
       - uses: docker/setup-buildx-action@v3
@@ -54,6 +89,7 @@ jobs:
         with:
           context: .
           file: ${{ matrix.dockerfile }}
+          build-args: ${{ matrix.build_args }}
           platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
@@ -64,6 +100,7 @@ jobs:
   deploy:
     name: Deploy to droplet
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:
       name: production
@@ -97,7 +134,12 @@ jobs:
           for i in 1 2 3 4 5 6; do
             code=$(curl -s -o /dev/null -w '%{http_code}' https://kof.sanchezpili.com/) || code=000
             echo "intento $i: HTTP $code"
-            [ "$code" = "200" ] && exit 0
+            if [ "$code" = "200" ]; then
+              # La API de auth debe existir: sin sesión, /me responde 401.
+              me=$(curl -s -o /dev/null -w '%{http_code}' https://kof.sanchezpili.com/api/auth/me) || me=000
+              echo "/api/auth/me sin sesión: HTTP $me"
+              [ "$me" = "401" ] && exit 0
+            fi
             sleep 10
           done
           exit 1

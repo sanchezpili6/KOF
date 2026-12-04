@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router";
 import { ArrowLeft, User, Mail, FolderOpen, Link as LinkIcon, Play, Pause, Power, LogOut, Save } from "lucide-react";
 import { useState, useEffect } from "react";
+import { logout } from "../lib/authApi";
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -34,7 +35,9 @@ export default function Profile() {
     localStorage.setItem("cronStatus", newStatus);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    // Borra la cookie de sesión en el servidor; si falla (sin red), igual sale.
+    await logout().catch(() => undefined);
     localStorage.clear();
     navigate("/login");
   };

@@ -3,6 +3,9 @@
 #
 # El proyecto se llama "kof" a propósito: así el volumen real sigue siendo
 # kof_kof_downloads (proyecto + nombre) y no se pierden los archivos convertidos.
+#
+# Los secretos salen de /opt/kof/.env (fuera de git, modo 600). Compose lo lee
+# solo para interpolar ${...}; ver .env.example.
 name: kof
 
 services:
@@ -16,11 +19,37 @@ services:
 
   backend:
     image: ghcr.io/sanchezpili6/kof-backend:latest
+    # Aplica las migraciones pendientes antes de arrancar la API.
+    command: sh -c "alembic upgrade head && exec uvicorn main:app --host 0.0.0.0 --port 8000"
     expose:
       - "8000"
+    environment:
+      ENV: production  # cookie de sesión con Secure
+      DATABASE_URL: postgresql+asyncpg://kof:${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD en .env}@db:5432/kof
+      JWT_SECRET: ${JWT_SECRET:?falta JWT_SECRET en .env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?falta GOOGLE_CLIENT_ID en .env}
     volumes:
       - kof_downloads:/app/backend/downloads
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: kof
+      POSTGRES_USER: kof
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD en .env}
+    volumes:
+      - kof_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kof -d kof"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
 
 volumes:
   kof_downloads:
+  kof_db_data:
