@@ -2,7 +2,8 @@ import { useNavigate } from "react-router";
 import { User, Upload, ExternalLink, Loader2, CheckCircle, AlertCircle, X } from "lucide-react";
 import { useState, useRef, DragEvent } from "react";
 import RequestBookModal from "./RequestBookModal";
-import { convertFile } from "../lib/portada";
+import { convertFile, CoverOptions } from "../lib/portada";
+import CoverCard from "./CoverCard";
 
 type FileStatus = "idle" | "converting" | "done" | "error";
 
@@ -20,36 +21,51 @@ export default function Home() {
   const [isDragging, setIsDragging] = useState(false);
   const [results, setResults] = useState<ConversionResult[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [newCover, setNewCover] = useState(false);
+  const [pending, setPending] = useState<{ id: string; file: File }[]>([]);
 
   const processFiles = async (files: FileList | File[]) => {
     const pdfs = Array.from(files).filter((f) => f.name.toLowerCase().endsWith(".pdf"));
     if (pdfs.length === 0) return;
 
+    if (newCover) {
+      setPending((prev) => [...prev, ...pdfs.map((file) => ({ id: crypto.randomUUID(), file }))]);
+      return;
+    }
+
     const initial: ConversionResult[] = pdfs.map((f) => ({ name: f.name, status: "converting" }));
     setResults((prev) => [...initial, ...prev]);
 
-    for (const file of pdfs) {
-      try {
-        const url = await convertFile(file);
-        setResults((prev) =>
-          prev.map((r) => r.name === file.name && r.status === "converting"
-            ? { ...r, status: "done", epubUrl: url }
-            : r
-          )
-        );
-        // Auto-download
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = file.name.replace(/\.pdf$/i, ".epub");
-        a.click();
-      } catch (e: any) {
-        setResults((prev) =>
-          prev.map((r) => r.name === file.name && r.status === "converting"
-            ? { ...r, status: "error", error: e.message }
-            : r
-          )
-        );
-      }
+    for (const file of pdfs) await runConversion(file);
+  };
+
+  const convertPending = (id: string, file: File, cover: CoverOptions) => {
+    setPending((prev) => prev.filter((p) => p.id !== id));
+    setResults((prev) => [{ name: file.name, status: "converting" }, ...prev]);
+    runConversion(file, cover);
+  };
+
+  const runConversion = async (file: File, cover?: CoverOptions) => {
+    try {
+      const url = await convertFile(file, cover);
+      setResults((prev) =>
+        prev.map((r) => r.name === file.name && r.status === "converting"
+          ? { ...r, status: "done", epubUrl: url }
+          : r
+        )
+      );
+      // Auto-download
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = file.name.replace(/\.pdf$/i, ".epub");
+      a.click();
+    } catch (e: any) {
+      setResults((prev) =>
+        prev.map((r) => r.name === file.name && r.status === "converting"
+          ? { ...r, status: "error", error: e.message }
+          : r
+        )
+      );
     }
   };
 
@@ -174,6 +190,21 @@ export default function Home() {
           </button>
         </div>
 
+        {/* Portada nueva (opcional) */}
+        <label
+          className="flex items-center gap-2 mb-3 text-sm cursor-pointer select-none w-fit"
+          style={{ color: "var(--evergreen)" }}
+        >
+          <input
+            type="checkbox"
+            checked={newCover}
+            onChange={(e) => setNewCover(e.target.checked)}
+            className="w-4 h-4"
+            style={{ accentColor: "var(--fern)" }}
+          />
+          Crear una nueva portada
+        </label>
+
         {/* PDF → ePub Converter */}
         <div
           onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
@@ -210,9 +241,26 @@ export default function Home() {
             accept=".pdf"
             multiple
             className="hidden"
-            onChange={(e) => e.target.files && processFiles(e.target.files)}
+            onChange={(e) => {
+              if (e.target.files) processFiles(e.target.files);
+              e.target.value = ""; // permite volver a elegir el mismo archivo
+            }}
           />
         </div>
+
+        {/* Portadas por armar */}
+        {pending.length > 0 && (
+          <div className="mt-4 space-y-3">
+            {pending.map((p) => (
+              <CoverCard
+                key={p.id}
+                fileName={p.file.name}
+                onConvert={(cover) => convertPending(p.id, p.file, cover)}
+                onDiscard={() => setPending((prev) => prev.filter((x) => x.id !== p.id))}
+              />
+            ))}
+          </div>
+        )}
 
         {/* Conversion Results */}
         {results.length > 0 && (
