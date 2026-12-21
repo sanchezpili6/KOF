@@ -53,7 +53,7 @@ export default function CoverCard({ fileName, onConvert, onDiscard }: Props) {
       {/* Vista previa aproximada; la portada real la dibuja el servidor. */}
       <div
         data-testid="cover-preview"
-        className="mx-auto sm:mx-0 flex-shrink-0 w-32 aspect-[3/4] rounded-md shadow-lg flex flex-col items-center px-3 text-center overflow-hidden"
+        className="mx-auto sm:mx-0 self-start flex-shrink-0 w-32 aspect-[3/4] rounded-md shadow-lg flex flex-col items-center px-3 text-center overflow-hidden"
         style={{ backgroundColor: color, color: fg, fontFamily: "Georgia, 'Times New Roman', serif" }}
       >
         <p className="mt-[22%] text-[11px] font-bold uppercase leading-tight break-words w-full line-clamp-6">
