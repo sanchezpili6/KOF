@@ -30,6 +30,14 @@ def text_color_for(color: str) -> str:
     return DARK_TEXT if 0.2126 * r + 0.7152 * g + 0.0722 * b >= 0.5 else LIGHT_TEXT
 
 
+def _fit(page: pymupdf.Page, box: tuple, html_text: str, css: str, scale_low: float) -> None:
+    """Escribe el texto achicándolo hasta ``scale_low``; si ni así cabe (p. ej. una palabra
+    larguísima), lo achica lo que haga falta en vez de dejar la caja vacía."""
+    spare, _ = page.insert_htmlbox(pymupdf.Rect(*box), html_text, css=css, scale_low=scale_low)
+    if spare < 0:
+        page.insert_htmlbox(pymupdf.Rect(*box), html_text, css=css, scale_low=0)
+
+
 def _cover_page(title: str, author: str, color: str) -> pymupdf.Document:
     fg = text_color_for(color)
     doc = pymupdf.open()
@@ -37,21 +45,12 @@ def _cover_page(title: str, author: str, color: str) -> pymupdf.Document:
     page.draw_rect(page.rect, color=None, fill=_rgb(color))
 
     css = f"* {{font-family: serif; color: {fg}; text-align: center;}}"
-    page.insert_htmlbox(
-        pymupdf.Rect(*TITLE_BOX),
-        f'<p style="font-size:48px; font-weight:bold; line-height:1.15">{html.escape(title.upper())}</p>',
-        css=css,
-        scale_low=0.3,
-    )
+    title_html = f'<p style="font-size:48px; font-weight:bold; line-height:1.15">{html.escape(title.upper())}</p>'
+    _fit(page, TITLE_BOX, title_html, css, 0.3)
     x0 = (PAGE_W - RULE_W) / 2
     page.draw_line((x0, RULE_Y), (x0 + RULE_W, RULE_Y), color=_rgb(fg), width=1.5)
     if author:
-        page.insert_htmlbox(
-            pymupdf.Rect(*AUTHOR_BOX),
-            f'<p style="font-size:22px">{html.escape(author)}</p>',
-            css=css,
-            scale_low=0.5,
-        )
+        _fit(page, AUTHOR_BOX, f'<p style="font-size:22px">{html.escape(author)}</p>', css, 0.5)
     return doc
 
 

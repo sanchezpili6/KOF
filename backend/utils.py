@@ -38,7 +38,7 @@ async def _convert_pymupdf(pdf_path: Path, epub_path: Path, title: str, author: 
                           cover_path: Path | None) -> str | None:
     """Corre pdf2epub en un proceso aparte (no bloquea el event loop y libera la RAM al terminar)."""
     code, err = await _run(
-        [sys.executable, "-m", "pdf2epub", str(pdf_path), str(epub_path), "--title", title, "--author", author]
+        [sys.executable, "-m", "pdf2epub", str(pdf_path), str(epub_path), f"--title={title}", f"--author={author}"]
         + (["--cover", str(cover_path)] if cover_path else []),
         cwd=BACKEND_DIR,
     )
@@ -50,7 +50,7 @@ async def _convert_pymupdf(pdf_path: Path, epub_path: Path, title: str, author: 
 async def _convert_calibre(pdf_path: Path, epub_path: Path, title: str, author: str,
                           cover_path: Path | None) -> str | None:
     code, err = await _run(
-        ["ebook-convert", str(pdf_path), str(epub_path), "--title", title, "--authors", author]
+        ["ebook-convert", str(pdf_path), str(epub_path), f"--title={title}", f"--authors={author}"]
         + (["--cover", str(cover_path)] if cover_path else [])
     )
     if code == 0 and epub_path.exists():

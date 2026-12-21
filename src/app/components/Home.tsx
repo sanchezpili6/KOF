@@ -23,13 +23,15 @@ export default function Home() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [newCover, setNewCover] = useState(false);
   const [pending, setPending] = useState<{ id: string; file: File }[]>([]);
+  // Contador local: crypto.randomUUID no existe en http:// (p. ej. el celular en la red local).
+  const nextCardId = useRef(0);
 
   const processFiles = async (files: FileList | File[]) => {
     const pdfs = Array.from(files).filter((f) => f.name.toLowerCase().endsWith(".pdf"));
     if (pdfs.length === 0) return;
 
     if (newCover) {
-      setPending((prev) => [...prev, ...pdfs.map((file) => ({ id: crypto.randomUUID(), file }))]);
+      setPending((prev) => [...prev, ...pdfs.map((file) => ({ id: String(nextCardId.current++), file }))]);
       return;
     }
 

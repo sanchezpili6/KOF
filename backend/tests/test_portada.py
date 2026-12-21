@@ -34,3 +34,13 @@ def test_very_long_title_fits():
     title = "Tratado " * 20
     doc = _cover_page(title.strip(), "Ana", "#31572c")
     assert doc[0].get_text().upper().count("TRATADO") == 20
+
+
+def test_unbroken_long_word_is_still_drawn():
+    doc = _cover_page("A" * 60, "Ana", "#31572c")
+    assert "A" * 60 in doc[0].get_text().replace("\n", "")
+
+
+def test_unbroken_long_author_is_still_drawn():
+    doc = _cover_page("T", "B" * 120, "#31572c")
+    assert "B" * 120 in doc[0].get_text().replace("\n", "")

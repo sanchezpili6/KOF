@@ -44,6 +44,20 @@ describe("Home converter", () => {
     expect(screen.queryByRole("button", { name: "Convertir" })).not.toBeInTheDocument();
   });
 
+  it("shows the card on plain HTTP, where crypto.randomUUID is missing", async () => {
+    const original = crypto.randomUUID;
+    // @ts-expect-error simulamos un contexto no seguro (http:// en la red local)
+    crypto.randomUUID = undefined;
+    try {
+      render(<Home />);
+      await userEvent.click(screen.getByRole("checkbox", { name: "Crear una nueva portada" }));
+      await userEvent.upload(fileInput(), pdf("a.pdf"));
+      expect(screen.getAllByTestId("cover-card")).toHaveLength(1);
+    } finally {
+      crypto.randomUUID = original;
+    }
+  });
+
   it("keeps separate fields for two files with the same name", async () => {
     render(<Home />);
     await userEvent.click(screen.getByRole("checkbox", { name: "Crear una nueva portada" }));
