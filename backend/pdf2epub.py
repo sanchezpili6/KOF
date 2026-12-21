@@ -939,7 +939,8 @@ def _para_html(p: Para, images: dict[int, str], body_size: float = 10.0) -> str:
     return f"<p{cls}>{body}</p>"
 
 
-def convert(pdf_path: str, epub_path: str, title: str, author: str = "", lang: str = "es") -> dict:
+def convert(pdf_path: str, epub_path: str, title: str, author: str = "", lang: str = "es",
+            cover: bytes | None = None) -> dict:
     doc = pymupdf.open(pdf_path)
     if doc.needs_pass:
         raise ValueError("El PDF está protegido con contraseña.")
@@ -1007,11 +1008,14 @@ def convert(pdf_path: str, epub_path: str, title: str, author: str = "", lang: s
     css = epub.EpubItem(uid="style", file_name="style.css", media_type="text/css", content=CSS)
     book.add_item(css)
 
-    try:
-        cover = doc[0].get_pixmap(matrix=pymupdf.Matrix(1.4, 1.4)).tobytes("jpeg", jpg_quality=75)
+    if cover is not None:
         book.set_cover("cover.jpg", cover, create_page=True)
-    except Exception:
-        pass
+    else:
+        try:
+            first = doc[0].get_pixmap(matrix=pymupdf.Matrix(1.4, 1.4)).tobytes("jpeg", jpg_quality=75)
+            book.set_cover("cover.jpg", first, create_page=True)
+        except Exception:
+            pass
 
     used = {p.xref for ch in chapters for p in ch["paras"] if p.kind == "img"}
     for ch in chapters:
@@ -1156,8 +1160,10 @@ def main(argv=None) -> int:
     ap.add_argument("--title", default=None)
     ap.add_argument("--author", default="")
     ap.add_argument("--lang", default="es")
+    ap.add_argument("--cover", default=None, help="JPEG para usar como portada")
     a = ap.parse_args(argv)
-    stats = convert(a.pdf, a.epub, a.title or a.pdf.rsplit("/", 1)[-1].rsplit(".", 1)[0], a.author, a.lang)
+    cover = open(a.cover, "rb").read() if a.cover else None
+    stats = convert(a.pdf, a.epub, a.title or a.pdf.rsplit("/", 1)[-1].rsplit(".", 1)[0], a.author, a.lang, cover)
     print(stats)
     return 0
 
