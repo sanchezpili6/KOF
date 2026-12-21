@@ -2,6 +2,7 @@ import { useNavigate } from "react-router";
 import { User, Upload, ExternalLink, Loader2, CheckCircle, AlertCircle, X } from "lucide-react";
 import { useState, useRef, DragEvent } from "react";
 import RequestBookModal from "./RequestBookModal";
+import { convertFile } from "../lib/portada";
 
 type FileStatus = "idle" | "converting" | "done" | "error";
 
@@ -12,19 +13,6 @@ interface ConversionResult {
   error?: string;
 }
 
-const API = "/api";
-
-async function convertFile(file: File): Promise<string> {
-  const form = new FormData();
-  form.append("file", file);
-  const res = await fetch(`${API}/convertir`, { method: "POST", body: form });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: "Error desconocido" }));
-    throw new Error(err.detail || "Error en la conversión");
-  }
-  const blob = await res.blob();
-  return URL.createObjectURL(blob);
-}
 
 export default function Home() {
   const navigate = useNavigate();
