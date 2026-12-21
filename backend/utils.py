@@ -34,10 +34,12 @@ async def _run(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
     return proc.returncode, stderr.decode(errors="replace")
 
 
-async def _convert_pymupdf(pdf_path: Path, epub_path: Path, title: str) -> str | None:
+async def _convert_pymupdf(pdf_path: Path, epub_path: Path, title: str, author: str,
+                          cover_path: Path | None) -> str | None:
     """Corre pdf2epub en un proceso aparte (no bloquea el event loop y libera la RAM al terminar)."""
     code, err = await _run(
-        [sys.executable, "-m", "pdf2epub", str(pdf_path), str(epub_path), "--title", title, "--author", AUTHOR],
+        [sys.executable, "-m", "pdf2epub", str(pdf_path), str(epub_path), "--title", title, "--author", author]
+        + (["--cover", str(cover_path)] if cover_path else []),
         cwd=BACKEND_DIR,
     )
     if code == 0 and epub_path.exists():
@@ -45,9 +47,11 @@ async def _convert_pymupdf(pdf_path: Path, epub_path: Path, title: str) -> str |
     return err.strip().splitlines()[-1] if err.strip() else f"código {code}"
 
 
-async def _convert_calibre(pdf_path: Path, epub_path: Path, title: str) -> str | None:
+async def _convert_calibre(pdf_path: Path, epub_path: Path, title: str, author: str,
+                          cover_path: Path | None) -> str | None:
     code, err = await _run(
-        ["ebook-convert", str(pdf_path), str(epub_path), "--title", title, "--authors", AUTHOR]
+        ["ebook-convert", str(pdf_path), str(epub_path), "--title", title, "--authors", author]
+        + (["--cover", str(cover_path)] if cover_path else [])
     )
     if code == 0 and epub_path.exists():
         return None
@@ -55,10 +59,13 @@ async def _convert_calibre(pdf_path: Path, epub_path: Path, title: str) -> str |
     return lines[-1][:300] if lines else f"código {code}"
 
 
-async def pdf_to_epub(pdf_bytes: bytes, stem: str, title: str) -> tuple[Path, tempfile.TemporaryDirectory]:
+async def pdf_to_epub(
+    pdf_bytes: bytes, stem: str, title: str, author: str = AUTHOR, cover: bytes | None = None,
+) -> tuple[Path, tempfile.TemporaryDirectory]:
     """
     Convert PDF bytes to epub (PyMuPDF por defecto, Calibre como plan B o si EPUB_CONVERTER=calibre).
     Returns (epub_path, tmp_dir) — caller must call tmp_dir.cleanup() after the response is sent.
+    ``cover``: JPEG opcional para la portada (si no, cada convertidor usa la suya).
     Raises HTTPException on failure.
     """
     tmp = tempfile.TemporaryDirectory()
@@ -66,6 +73,10 @@ async def pdf_to_epub(pdf_bytes: bytes, stem: str, title: str) -> tuple[Path, te
     pdf_path = tmp_path / f"{stem}.pdf"
     epub_path = tmp_path / f"{stem}.epub"
     pdf_path.write_bytes(pdf_bytes)
+    cover_path = None
+    if cover is not None:
+        cover_path = tmp_path / "cover.jpg"
+        cover_path.write_bytes(cover)
 
     converters = []
     if EPUB_CONVERTER != "calibre":
@@ -76,7 +87,7 @@ async def pdf_to_epub(pdf_bytes: bytes, stem: str, title: str) -> tuple[Path, te
     errors = []
     for name, fn in converters:
         try:
-            err = await fn(pdf_path, epub_path, title)
+            err = await fn(pdf_path, epub_path, title, author, cover_path)
         except asyncio.TimeoutError:
             tmp.cleanup()
             raise HTTPException(status_code=504, detail="La conversión tardó demasiado (>10 min). Intenta con un PDF más pequeño.")
